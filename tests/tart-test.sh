@@ -105,6 +105,15 @@ x 'sudo -u bob -H /bin/zsh -c "source /tmp/brew-wrapper.zsh; export PATH=/opt/ho
 NEWPW=$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | cut -c1-20)
 check "documented dscl password reset works" "sudo dscl . -passwd /Users/homebrew '$NEWPW' && dscl . -authonly homebrew '$NEWPW'"
 x 'sudo rm /etc/sudoers.d/zz-test'
+# Regression: a cask whose uninstall step calls sudo (Steam stops a launchctl service) asked the
+# owner account for a password that nobody knows. `brew update-all` now sets HOMEBREW_NO_SUDO=1
+# for the owner. Load a harmless launchd job with Steam's service name, so brew must call sudo.
+check "update-all runs the owner with HOMEBREW_NO_SUDO=1" 'grep -q "HOMEBREW_NO_SUDO=1 /bin/bash" /usr/local/share/homebrew-shared-mac/brew-wrapper.zsh'
+x 'printf "%s\n" "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>Label</key><string>com.valvesoftware.steamclean</string><key>ProgramArguments</key><array><string>/bin/sleep</string><string>100000</string></array><key>RunAtLoad</key><true/></dict></plist>" | sudo tee /Library/LaunchDaemons/com.valvesoftware.steamclean.plist >/dev/null && sudo chown root:wheel /Library/LaunchDaemons/com.valvesoftware.steamclean.plist && sudo launchctl bootstrap system /Library/LaunchDaemons/com.valvesoftware.steamclean.plist'
+OWNERRUN='cd /tmp && sudo -H -u homebrew env -i HOME=/Users/homebrew PATH=/usr/bin:/bin HOMEBREW_NO_ENV_HINTS=1'
+check "control: without HOMEBREW_NO_SUDO the owner's brew asks for a sudo password" "$OWNERRUN /opt/homebrew/bin/brew reinstall --cask steam 2>&1 </dev/null | grep -q 'password is required'"
+check "with HOMEBREW_NO_SUDO=1 the steam reinstall asks for no password and works" "$OWNERRUN HOMEBREW_NO_SUDO=1 /opt/homebrew/bin/brew reinstall --cask steam 2>&1 </dev/null | tee /tmp/steam-nosudo.txt | grep -q 'successfully installed' && ! grep -qi 'password' /tmp/steam-nosudo.txt"
+x 'sudo launchctl bootout system/com.valvesoftware.steamclean 2>/dev/null; sudo rm -f /Library/LaunchDaemons/com.valvesoftware.steamclean.plist; true'
 # One password for `brew update-all` (the second user's own sudo password, no sudoers rule).
 python3 "$HERE/tests/pty-update-all.py" "$VM" bob "$BOBPW"
 if [ -z "$(x 'find /opt/homebrew ! -user homebrew | head -1')" ]; then echo "PASS ownership"; else echo "FAIL ownership"; exit 1; fi
