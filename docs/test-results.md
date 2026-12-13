@@ -216,3 +216,11 @@ Tart check: the full `tests/tart-test.sh` passed (64 PASS, 0 FAIL). The known ca
 - Now `setup.sh` asks brew if it still lists the cask. It then says that brew does not manage the app and gives the command to fix it (`brew reinstall --cask --appdir=/Applications NAME` or `brew install ...`).
 - New check in `tests/tart-test.sh`: a plain folder at `/Applications/KeepingYouAwake.app` makes the install step fail. The script must print the failure, the brew state and the command, and the old app must be back. A first try with a bad `HOMEBREW_ARTIFACT_DOMAIN` did not fail the download, so it was dropped.
 - Tart check: the full `tests/tart-test.sh` passed (93 PASS lines, 0 FAIL). `hb-test` was deleted.
+
+## Round 16: `brew update-all` and casks that call sudo
+
+- Problem: on a real Mac, `brew update-all` upgraded VS Code and asked for a password six times at `Removing launchctl service com.microsoft.VSCode.ShipIt`. The prompt was for the hidden owner account, which has a random password. Nobody knows it.
+- Fix: `brew update-all` runs the owner's brew with `HOMEBREW_NO_SUDO=1`. Brew then skips the `sudo` step at once, with no prompt, and the upgrade goes on. `as-brew-user` keeps this variable through `env -i`. `SUDO_ASKPASS` is dropped there, so it does not work. No sudoers rule is added. Other commands (`brew install`, `brew uninstall`) are unchanged, because they need `sudo` for the switch from the second user to the owner.
+- New check in `tests/tart-test.sh`: a harmless launchd job with Steam's service name is loaded, so brew must call `sudo`. Control: a `brew reinstall --cask steam` as the owner fails with `a password is required`. With `HOMEBREW_NO_SUDO=1` it asks for nothing and ends with `successfully installed`. The check also confirms that the wrapper sets the variable.
+- Tart check: the full `tests/tart-test.sh` passed (96 PASS, 0 FAIL). `hb-test` was deleted.
+- Not tested: a real `brew update-all` upgrade of a cask that needs `sudo`. Steam is an auto-update cask, so brew would not upgrade it in the VM. The check uses `reinstall`, which runs the same uninstall step. The leftover service stays loaded after the skipped step. The app itself upgrades.

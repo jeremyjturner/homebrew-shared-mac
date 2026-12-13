@@ -13,6 +13,9 @@
 # So the wrapper switches to the owner once, and the owner runs all four steps.
 # Options go to the upgrade step: `brew update-all --yes` skips Homebrew's "proceed?" question.
 # This adds no sudoers rule: the password prompt stays the only boundary.
+# Some casks run `sudo` when brew removes the old version (VS Code and Steam stop a
+# launchctl service). The owner account has a random password, so nobody can answer.
+# HOMEBREW_NO_SUDO=1 makes brew fail that one step at once, with no prompt. The upgrade goes on.
 brew() {
   case "$1" in
     --prefix|--cellar|--repository|--version|list|ls|home)
@@ -23,7 +26,7 @@ brew() {
       prefix="$(command brew --prefix)" || return
       owner="$(/usr/bin/stat -f %Su "$prefix")" || return
       (cd /var/empty && /usr/bin/sudo -H -u "$owner" /usr/bin/env HOMEBREW_SUDO_USER="$(/usr/bin/id -un)" \
-        HOMEBREW_NO_ENV_HINTS=1 /bin/bash -c '
+        HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_SUDO=1 /bin/bash -c '
           brew_bin=$1; shift
           for step in update upgrade autoremove cleanup; do
             echo "==> brew $step"
