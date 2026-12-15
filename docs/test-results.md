@@ -224,3 +224,11 @@ Tart check: the full `tests/tart-test.sh` passed (64 PASS, 0 FAIL). The known ca
 - New check in `tests/tart-test.sh`: a harmless launchd job with Steam's service name is loaded, so brew must call `sudo`. Control: a `brew reinstall --cask steam` as the owner fails with `a password is required`. With `HOMEBREW_NO_SUDO=1` it asks for nothing and ends with `successfully installed`. The check also confirms that the wrapper sets the variable.
 - Tart check: the full `tests/tart-test.sh` passed (96 PASS, 0 FAIL). `hb-test` was deleted.
 - Not tested: a real `brew update-all` upgrade of a cask that needs `sudo`. Steam is an auto-update cask, so brew would not upgrade it in the VM. The check uses `reinstall`, which runs the same uninstall step. The leftover service stays loaded after the skipped step. The app itself upgrades.
+
+## Round 17: wrapper for every person account
+
+- Problem: `setup.sh` added the wrapper only for the person who ran it and for accounts that already used Homebrew. A person who never used brew got no wrapper. When that person ran `brew` later, they saw `not writable` again. The test VM showed it: a new account had no `~/.zshrc` after setup.
+- Fix: `diagnose` adds every person account whose home folder exists. Hidden and service accounts are still skipped.
+- New check in `tests/tart-test.sh`: the account `jin` has no shell file and no brew cache. After setup, her `~/.zshrc` must have the wrapper line. After rollback, it must not.
+- Tart check: the full `tests/tart-test.sh` passed (97 PASS, 0 FAIL). `hb-test` was deleted.
+- Not tested: an account whose home folder does not exist yet (never logged in). The script skips it.

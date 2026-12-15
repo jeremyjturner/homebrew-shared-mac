@@ -20,6 +20,8 @@ put "$HERE/scripts/brew-wrapper.zsh" /tmp/brew-wrapper.zsh
 put "$HERE/scripts/setup.sh" /tmp/setup.sh
 x 'chmod +x /tmp/setup.sh'
 x "sudo sysadminctl -addUser bob -fullName Bob -UID 502 -admin -password '$BOBPW' 2>/dev/null"
+# Jin never used brew: no shell file, no cache. The script must still add the wrapper for Jin.
+x "sudo sysadminctl -addUser jin -fullName Jin -UID 503 -password '$BOBPW' 2>/dev/null"
 # Bob sets a per-user cask folder, like a real user may do. The wrapper ignores it (clean environment).
 x "sudo -u bob -H sh -c 'mkdir -p ~/Applications && echo export HOMEBREW_CASK_OPTS=\\\"--appdir=~/Applications\\\" > ~/.zshrc'"
 # Before the fix: the admin owns Homebrew and installs a cask into bob's ~/Applications (the old --appdir way).
@@ -46,6 +48,7 @@ x 'echo "bob ALL=(ALL) NOPASSWD: ALL" | sudo tee /etc/sudoers.d/zz-test >/dev/nu
 # A new login shell must load the wrapper (the script added the line for the admin account).
 check "wrapper loads in a new login shell (admin)" 'zsh -ilc "type brew" 2>/dev/null | grep -q "shell function"'
 check "script added the wrapper to bob's ~/.zshrc" 'sudo grep -q "^source /usr/local/share/homebrew-shared-mac/brew-wrapper.zsh" /Users/bob/.zshrc'
+check "script added the wrapper for jin, who never used brew" 'sudo grep -q "^source /usr/local/share/homebrew-shared-mac/brew-wrapper.zsh" /Users/jin/.zshrc'
 check "script turned off bob's --appdir line" 'sudo grep -q "^# homebrew-shared-mac disabled: export HOMEBREW_CASK_OPTS" /Users/bob/.zshrc && ! sudo grep -q "^export HOMEBREW_CASK_OPTS" /Users/bob/.zshrc'
 check "cask app moved to /Applications and is gone from bob's ~/Applications" 'test -d /Applications/Rectangle.app && ! test -e /Users/bob/Applications/Rectangle.app'
 check "steam (needs sudo to uninstall) moved to /Applications" 'test -d /Applications/Steam.app && ! test -e /Users/bob/Applications/Steam.app'
@@ -126,7 +129,7 @@ check "script rollback: the old app is back in bob's ~/Applications" 'test -d /U
 check "script rollback: hidden account is gone" '! dscl . -read /Users/homebrew >/dev/null 2>&1'
 # shellcheck disable=SC2016  # $(whoami) must expand in the VM, not here
 check "script rollback: the admin owns the prefix" 'test -z "$(find /opt/homebrew ! -user "$(whoami)" | head -1)"'
-check "script rollback: no wrapper line in admin or bob" '! grep -q brew-wrapper ~/.zshrc && ! sudo grep -q brew-wrapper /Users/bob/.zshrc'
+check "script rollback: no wrapper line in admin or bob" '! grep -q brew-wrapper ~/.zshrc && ! sudo grep -q brew-wrapper /Users/bob/.zshrc && ! sudo grep -q brew-wrapper /Users/jin/.zshrc'
 check "script rollback: bob's --appdir line is active again" 'sudo grep -q "^export HOMEBREW_CASK_OPTS" /Users/bob/.zshrc'
 check "script rollback: the backup is marked as used" 'sudo find /usr/local/share/homebrew-shared-mac/backups -name "*.rolled-back" | grep -q .'
 check "script rollback: brew install works for the admin without sudo" 'zsh -ilc "brew install hello && brew uninstall hello"'

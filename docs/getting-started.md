@@ -206,7 +206,7 @@ Its name is `shared-brew-report-<date>.txt`.
 
 The script also does these steps for you, and the plan lists them:
 
-- It adds the wrapper to the `~/.zshrc` file of each account that uses Homebrew.
+- It adds the wrapper to the `~/.zshrc` file of each person account on the Mac.
 - It turns off a `HOMEBREW_CASK_OPTS="--appdir=..."` line.
   Homebrew now ignores that line, because the hidden account installs apps.
 - It moves the apps that Homebrew put in a `~/Applications` folder.

@@ -296,6 +296,9 @@ diagnose() {
   for u in $(human_accounts); do
     N_HUMANS=$((N_HUMANS + 1))
     home=$(user_home "$u")
+    # Every person gets the wrapper, also a person who has never used brew. If they
+    # run brew later without it, they see "not writable" again.
+    [[ -d $home ]] && add_wrapper_user "$u"
     if [[ -d $home ]] && { brew_in_shell_files "$home" || [[ -d $home/Library/Caches/Homebrew ]]; }; then
       N_USING=$((N_USING + 1))
       add_wrapper_user "$u"
