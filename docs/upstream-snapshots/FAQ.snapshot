@@ -106,25 +106,30 @@ Keep `HOMEBREW_TEMP` in a location accessible without those permissions, with en
 
 Prefer HTTPS source URLs and the `gh` credential helper for GitHub.
 [GitHub recommends `gh` for HTTPS authentication](https://docs.github.com/en/get-started/git-basics/caching-your-github-credentials-in-git).
-For sandboxed HTTPS downloads from `github.com` using the `gh` helper, Homebrew retrieves your GitHub CLI token before starting Git.
-It passes the token as `GH_TOKEN` only to top-level clones, fetches and remote branch discovery in Homebrew's built-in Git download strategies.
-Clone and fetch operations disable submodule recursion, even when Git configuration enables it.
+For sandboxed HTTPS downloads using the `gh` helper, Homebrew retrieves your GitHub CLI token for the download's host before starting Git.
+It passes the token as `GH_TOKEN` for `github.com` and `ghe.com` hosts, or `GH_ENTERPRISE_TOKEN` for a GitHub Enterprise Server host, only to top-level clones, fetches and remote branch discovery in Homebrew's built-in Git download strategies.
+Clone and fetch operations disable submodule recursion, even when Git configuration enables it, and clones check out in a separate step.
+Operations that receive `GH_ENTERPRISE_TOKEN` do not follow HTTP redirects, so a redirect cannot take the token to another host.
+Git configuration that sets `http.<url>.followRedirects` for the download URL overrides this.
 Submodule updates, checkouts and resets do not receive the token.
 Private submodules and partial clones that need to fetch missing objects during checkout therefore still require a credential helper that works inside the sandbox.
+Private Git LFS files download during checkout too, so they need such a helper as well.
 The retrieved token is not added to Homebrew's environment or exposed through environment variables during formula evaluation, local Git inspections, builds or tests.
 The download sandbox still blocks direct Keychain access.
 
 Token handoff requires `gh` on your original `PATH` and a helper configured for the download URL, which may be a wrapper that invokes `gh`.
 Homebrew uses its existing GitHub CLI token lookup outside the sandbox; configured helpers run inside it.
-To override the selected token for the same operations, set `HOMEBREW_GITHUB_API_TOKEN` explicitly:
+To override the selected token for the same operations on `github.com`, set `HOMEBREW_GITHUB_API_TOKEN` explicitly:
 
 ```sh
 HOMEBREW_GITHUB_API_TOKEN="$HOMEBREW_MY_TOKEN" brew fetch user/tap/formula
 ```
 
+For `ghe.com` hosts, the explicit token is only used when `gh` has no token for the host.
+
 Restrict the token to the required repositories: download subprocesses receive it, but local Git inspections, builds and tests do not.
 An explicitly supplied `HOMEBREW_GITHUB_API_TOKEN` remains readable during formula evaluation for compatibility with existing formulae; automatic retrieval does not set it.
-Automatic retrieval is not used for custom download strategies or other hosts.
+Automatic retrieval is not used for custom download strategies.
 
 Homebrew also supports SSH through an agent. Before downloading, check that the required key is listed, or load it:
 
@@ -258,7 +263,10 @@ You don’t have to submit modifications back to `homebrew/core`, just edit the 
 
 Note that if you are editing a core formula or cask you must set `HOMEBREW_NO_INSTALL_FROM_API=1` before using `brew install` or `brew update` otherwise they will ignore your local changes and default to the API.
 
-To undo all changes you have made to any of Homebrew's repositories, run `brew update-reset`. It will revert to the upstream state on all Homebrew's repositories.
+To reset Homebrew and all taps, run `brew update-reset`.
+This discards uncommitted changes and commits on the branch being reset.
+To keep them, [commit them to a new branch](Common-Issues.md#local-changes-prevent-brew-update) first.
+Homebrew itself resets to its latest release tag, or to `origin/HEAD` in developer mode.
 
 ## Can I make new formulae?
 
@@ -295,9 +303,14 @@ Homebrew's creator @mxcl wasn't too concerned with the beer theme and didn't con
 
 ## What does "keg-only" mean?
 
-It means the formula is installed only into the Cellar and is not linked into the default prefix. This means most tools will not find it. You can see why a formula was installed as keg-only, and instructions for including it in your `PATH`, by running `brew info <formula>`.
+Homebrew installs a keg-only formula in the Cellar and skips linking it into the Homebrew prefix by default.
+This means many tools will not find it automatically.
+Run `brew info <formula>` to see why it is keg-only and how to add its commands to your `PATH`.
 
-You can [modify a tool's build configuration](How-to-Build-Software-Outside-Homebrew-with-Homebrew-keg-only-Dependencies.md) to find keg-only dependencies. Or, you can link in the formula if you need to with `brew link <formula>`, though this can cause unexpected behaviour if you are shadowing macOS software.
+You can [configure a build to find keg-only dependencies](How-to-Build-Software-Outside-Homebrew-with-Homebrew-keg-only-Dependencies.md).
+To link a versioned formula, run `brew link <formula>`.
+Other keg-only formulae require `--force`.
+Even with `--force`, Homebrew will not link formulae that could override macOS software in the default prefix.
 
 ## How can I specify different configure arguments for a formula?
 
@@ -316,11 +329,13 @@ Blindly replacing the app based on that record could downgrade it.
 
 Casks for self-updating apps declare `auto_updates true`.
 For a versioned cask that installs a single readable app bundle, Homebrew compares the bundle’s version metadata with the cask's current version.
-The default `brew upgrade` includes the cask when the installed app appears older and skips it when the installed app appears to be the same version or newer.
+The default `brew upgrade` includes the cask when the installed app appears older and skips reinstalling it when the installed app appears to be the same version or newer.
+Homebrew records the app’s version metadata when it installs the cask, so while the app still reports it, Homebrew compares the installed cask version with the current one instead, even if the app numbers its versions differently.
+For an eligible, unpinned cask, Homebrew refreshes the Caskroom version, installed caskfile and receipt when the bundle version exactly matches the newer cask version and both caskfiles specify the same installation artifacts.
+This lets `brew uninstall` and `brew uninstall --zap` use the current cask’s removal instructions. If the installation artifacts have changed, use `brew reinstall --cask <cask>` to apply them.
 
 This comparison is not available for every artifact or versioning scheme.
 When Homebrew cannot make a reliable comparison, it normally skips the self-updating cask instead of guessing.
-An exception is a cask whose version has no comma-separated parts and whose app version still matches Homebrew's installation record: as for apps that don't update themselves, Homebrew then includes the cask if its version differs, even if that version is older.
 To persistently opt out of automatic upgrades for all `auto_updates true` casks, add `export HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1` to your shell configuration.
 This does not affect upgrades requested with `--greedy` or `--greedy-auto-updates`.
 
@@ -329,6 +344,7 @@ When such a cask is named explicitly or included with `--greedy-latest`, Homebre
 It skips reinstalling the cask when the artifact has not changed.
 
 Naming a cask explicitly, using `--greedy-auto-updates` or using the broader `--greedy` option can include casks that the default checks skip.
+For versioned self-updating casks, these options use the bundle version when the cask installs a single app and the recorded cask version when it installs multiple apps.
 Set `HOMEBREW_UPGRADE_GREEDY=1` to apply `--greedy` persistently to all cask upgrades, or list selected casks in the space-separated `HOMEBREW_UPGRADE_GREEDY_CASKS` variable.
 Refer to the `upgrade` section of the [`brew` manual page](Manpage.md) for the full option details.
 
@@ -350,4 +366,7 @@ The performance work that does help is happening in Ruby: starting useful networ
 
 Homebrew has two possible strategies to update cask apps: uninstalling the old version and reinstalling the new one, or replacing the contents of the app with the new contents. With the uninstall/reinstall strategy, [macOS thinks the app is being deleted without any intent to reinstall it](https://github.com/Homebrew/brew/pull/15138), and so it removes some internal metadata for the old app, including where it appears in the Dock and Launchpad and which permissions it's been granted. The content replacement strategy works around this by treating the upgrade as an in-place upgrade. However, starting in macOS Ventura, these in-place upgrades are only allowed when the updater application (in this case, the terminal running Homebrew) has [certain permissions granted](https://github.com/Homebrew/brew/pull/15483). Either the "App Management" or "Full Disk Access" permission will suffice.
 
-Homebrew defaults to in-place upgrades when it has the necessary permissions. Otherwise, it will use the uninstall/reinstall strategy.
+Homebrew defaults to in-place upgrades when it has the necessary permissions.
+Otherwise, it uses the uninstall/reinstall strategy for apps you own.
+If another user owns the app (for example, an updater ran as `root`), Homebrew checks for App Management access before uninstalling anything.
+If prompted, grant your terminal access in System Settings → Privacy & Security → App Management and retry the upgrade.
