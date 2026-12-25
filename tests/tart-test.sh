@@ -1,14 +1,16 @@
 #!/bin/bash
 # Test the setup in a throwaway Tart VM. Never touches the host.
-# Usage: tests/tart-test.sh [base-vm]   (default: ghcr.io/cirruslabs/macos-tahoe-base:latest)
+# Usage: tests/tart-test.sh [base-vm]   (default: ghcr.io/cirruslabs/macos-golden-gate-base:latest)
 set -euo pipefail
-BASE=${1:-ghcr.io/cirruslabs/macos-tahoe-base:latest}; VM=hb-test; HERE=$(cd "$(dirname "$0")/.." && pwd)
+BASE=${1:-ghcr.io/cirruslabs/macos-golden-gate-base:latest}; VM=hb-test; HERE=$(cd "$(dirname "$0")/.." && pwd)
 tart delete "$VM" 2>/dev/null || true
 tart clone "$BASE" "$VM"
 tart run --no-graphics "$VM" >/dev/null 2>&1 &
 trap 'tart stop "$VM" || true' EXIT
-# tart run starts in the background; wait until the VM is listed as running.
-until tart list | grep -q "$VM.*running"; do sleep 2; done
+# tart run starts in the background.
+# Do not call tart in the first seconds: on macOS 27 an early `tart list` or `tart ip` makes the VM fail to start
+# ("Internal Virtualization error"). Wait first, then wait for the IP address.
+sleep 20
 tart ip "$VM" --wait 120 >/dev/null
 # Random password for this run only. Nothing secret is stored in the repo.
 BOBPW=$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | cut -c1-20)

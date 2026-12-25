@@ -215,6 +215,7 @@ To delete the account: `sudo sysadminctl -deleteUser homebrew`
 
 | macOS | Homebrew | Result |
 | --- | --- | --- |
+| 27.3 (Apple silicon, Tart VM) | 7.0.22 | Passed: full test, 97 checks |
 | 26.6.2 (Apple silicon, Tart VM) | 7.0.12 | Passed |
 | 26.6.2 (Apple silicon, Tart VM) | 7.0.16 | Passed (earlier rounds) |
 | 27.2.1 (Apple silicon, real Mac) | 7.0.16 | Passed: setup, wrapper, cask move, `brew update-all` |

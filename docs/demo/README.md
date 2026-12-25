@@ -2,7 +2,7 @@
 
 `record.py` drives a shell in the demo VM, records it with asciinema, and converts each recording to a GIF with agg. The GIFs go in `docs/images/` for the getting-started guide.
 
-You need Tart, asciinema and agg (`brew install asciinema agg`). The base VM is the pristine `ghcr.io/cirruslabs/macos-tahoe-base:latest` by default.
+You need Tart, asciinema and agg (`brew install asciinema agg`). The base VM is the pristine `ghcr.io/cirruslabs/macos-golden-gate-base:latest` by default.
 
 ```sh
 docs/demo/render.sh
