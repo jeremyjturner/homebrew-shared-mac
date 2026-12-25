@@ -91,7 +91,7 @@ check "brew upgrade --force works on the fixed cask" 'cd /tmp && /opt/homebrew/b
 check "control: plain brew doctor shows the chown advice" 'sudo -u bob -H /bin/zsh -c "/opt/homebrew/bin/brew doctor 2>&1" | grep -q "should change the ownership"'
 # shellcheck disable=SC2016  # \$PATH must expand in the VM, not here
 # Through the wrapper, brew doctor runs as the owner and must not show it.
-if x 'sudo -u bob -H /bin/zsh -ilc "export PATH=/opt/homebrew/bin:\$PATH; brew doctor 2>&1" || true' | grep -q "should change the ownership"; then echo "FAIL wrapper brew doctor shows the chown advice"; exit 1; else echo "PASS wrapper brew doctor has no chown advice"; fi
+if grep -q "should change the ownership" <<< "$(x 'sudo -u bob -H /bin/zsh -ilc "export PATH=/opt/homebrew/bin:\$PATH; brew doctor 2>&1" || true')"; then echo "FAIL wrapper brew doctor shows the chown advice"; exit 1; else echo "PASS wrapper brew doctor has no chown advice"; fi
 # shellcheck disable=SC2016  # \$PATH must expand in the VM, not here
 x 'sudo -u bob -H /bin/zsh -c "source /tmp/brew-wrapper.zsh; export PATH=/opt/homebrew/bin:\$PATH; brew install hello && brew uninstall hello"'
 # Regression: a folder the owner cannot enter (like a repo in the home folder) must not break brew.
@@ -147,6 +147,14 @@ check "failed reinstall: the script says it failed" "grep -q \"Reinstall of 'kee
 check "failed reinstall: the script names the brew state and the fix" 'grep -q "brew reinstall --cask --appdir=/Applications keepingyouawake\|brew install --cask --appdir=/Applications keepingyouawake" /tmp/setup-fail.txt'
 check "failed reinstall: the old app is back" 'test -d "/Users/bob/Applications/KeepingYouAwake.app"'
 x 'sudo rm -rf /Users/bob/Applications/KeepingYouAwake.app; cd /tmp && /opt/homebrew/bin/brew as-brew-user uninstall --cask --force keepingyouawake < /dev/null; true'
+# An app that root owns (an updater ran as root) stops the upgrade. The README gives the chown fix.
+# flycut has no auto_updates, so brew upgrades it. Renaming the version folders makes it outdated.
+x 'cd /tmp && /opt/homebrew/bin/brew as-brew-user install --cask flycut < /dev/null'
+x 'cd /opt/homebrew/Caskroom/flycut && sudo mv 1.9.6 0.0.1 && sudo mv .metadata/1.9.6 .metadata/0.0.1 && sudo chown -R root:wheel /Applications/Flycut.app'
+check "root-owned app: the upgrade fails with a write-test error" "cd /tmp && /opt/homebrew/bin/brew as-brew-user upgrade --cask flycut 2>&1 < /dev/null | tee /tmp/flycut-fail.txt | grep -q 'Permission denied'; test -d /Applications/Flycut.app && ls /opt/homebrew/Caskroom/flycut | grep -q 0.0.1"
+x 'sudo chown -R homebrew:admin /Applications/Flycut.app'
+check "root-owned app: after the chown from the README the upgrade works" 'cd /tmp && /opt/homebrew/bin/brew as-brew-user upgrade --cask flycut < /dev/null && ls /opt/homebrew/Caskroom/flycut | grep -q 1.9.6'
+x 'cd /tmp && /opt/homebrew/bin/brew as-brew-user uninstall --cask --force flycut < /dev/null; true'
 # Rollback: the steps of the "Rollback" section in docs/getting-started.md, in order.
 # shellcheck disable=SC2016  # $(whoami) must expand in the VM, not here
 x 'sudo chown -R "$(whoami)" /opt/homebrew'

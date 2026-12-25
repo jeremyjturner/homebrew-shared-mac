@@ -240,3 +240,12 @@ Tart check: the full `tests/tart-test.sh` passed (64 PASS, 0 FAIL). The known ca
 - Problem found: on this image the VM failed to start (`Internal Virtualization error`) when a script called `tart list` or `tart ip` in the first seconds after `tart run`. The old wait loop called `tart list` every 2 seconds, so it waited forever. Fix: `tests/tart-test.sh` and `docs/demo/prepare.sh` now wait 20 seconds, then call `tart ip --wait`.
 - The base image changed from `macos-tahoe-base` to `macos-golden-gate-base`. The tahoe images were removed from the host.
 - Not tested: the new FAQ text about App Management access for apps that another user owns. The run had no upgrade that needed it.
+
+## Round 19: upgrade of a cask that another user owns (macOS 27.3)
+
+- Question: the upstream FAQ says Homebrew checks App Management access before it removes an app that another user owns. Does `brew update-all` still upgrade casks here?
+- Method: Tart VM from the golden-gate image, setup with the hidden owner, a second admin user with a real sudo password. The cask `flycut` (no `auto_updates`, so brew upgrades it) was installed, then its Caskroom version was renamed to `0.0.1` so brew saw it as outdated. `brew update-all --yes` ran through a pty as the second user.
+- App owned by the hidden account (the normal case): the upgrade worked, exit 0, one password prompt. No App Management prompt or error.
+- App owned by `root`: the upgrade stopped with `touch: /Applications/Flycut.app/.homebrew-write-test: Permission denied` and exit 1. The old app and the old version stayed in place. `sudo chown -R homebrew:admin /Applications/Flycut.app` and a second `brew update-all --yes` fixed it (exit 0). The README "Known limits" now says this.
+- Not tested: the real App Management prompt. The VM has no GUI session. The failure here is a plain file permission error. Casks with `auto_updates` (Rectangle, Steam, VS Code) are skipped by `brew upgrade`, so they do not reach this step.
+- Check added to `tests/tart-test.sh`: the app owned by `root` fails, the `chown` fix works.

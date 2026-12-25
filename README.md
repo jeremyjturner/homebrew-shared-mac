@@ -198,6 +198,7 @@ The script creates one account to own `/opt/homebrew`. It is the dedicated owner
 - `brew services` does not work. The hidden account has no GUI session, and root services need `sudo brew`.
 - Casks install owned by the hidden account.
 - A cask that calls `sudo` when it is removed (VS Code and Steam are two) would ask for a password that nobody has. `brew update-all` skips that step with no prompt, and the upgrade goes on. Setup works around this for apps that it moves.
+- If `brew upgrade` stops with `touch: /Applications/NAME.app/.homebrew-write-test: Permission denied`, another user or `root` owns that app (for example, an updater ran as `root`). Give the app back to the hidden account, then upgrade again: `sudo chown -R homebrew:admin /Applications/NAME.app` (use the name that you chose for the account). The old app stays in place after the failure.
 - Upgrade the `claude-code` cask only with no Claude Code session open.
 - If `brew` shows "not writable" and a `sudo chown` command (for example `/opt/homebrew/Cellar is not writable` after `brew update`), the window does not have the wrapper. Do not run the command. Open a new Terminal window.
 
