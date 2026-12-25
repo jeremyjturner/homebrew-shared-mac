@@ -116,11 +116,10 @@ The script is the only script you need. It:
 - checks your Homebrew,
 - creates the hidden account,
 - changes the owner of `/opt/homebrew`,
-- adds the wrapper to your `~/.zshrc`,
+- adds the wrapper to the `~/.zshrc` of each person account on the Mac,
 - writes a report file that you can give to your own AI agent.
 
-Each other person then adds the wrapper to their `~/.zshrc`. The script prints the command.
-After the setup, close the Terminal window and open a new one. Only a new window loads the wrapper.
+After the setup, each person closes the Terminal window and opens a new one. Only a new window loads the wrapper.
 
 > **Warning:** The script changes who owns `/opt/homebrew`.
 > Close all `brew` commands and Claude Code sessions first.
@@ -198,7 +197,7 @@ The script creates one account to own `/opt/homebrew`. It is the dedicated owner
 - `HOMEBREW_*` variables from your shell are dropped. Put settings in `/etc/homebrew/brew.env`, one `NAME=value` per line (tested with `HOMEBREW_NO_AUTO_UPDATE` and `HOMEBREW_NO_ANALYTICS`). Create the file with `sudo`.
 - `brew services` does not work. The hidden account has no GUI session, and root services need `sudo brew`.
 - Casks install owned by the hidden account.
-- A cask that calls `sudo` when it is removed (Steam is one) can ask for a password that nobody has. Setup works around this only for apps that it moves.
+- A cask that calls `sudo` when it is removed (VS Code and Steam are two) would ask for a password that nobody has. `brew update-all` skips that step with no prompt, and the upgrade goes on. Setup works around this for apps that it moves.
 - Upgrade the `claude-code` cask only with no Claude Code session open.
 - If `brew` shows "not writable" and a `sudo chown` command (for example `/opt/homebrew/Cellar is not writable` after `brew update`), the window does not have the wrapper. Do not run the command. Open a new Terminal window.
 
