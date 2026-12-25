@@ -232,3 +232,11 @@ Tart check: the full `tests/tart-test.sh` passed (64 PASS, 0 FAIL). The known ca
 - New check in `tests/tart-test.sh`: the account `jin` has no shell file and no brew cache. After setup, her `~/.zshrc` must have the wrapper line. After rollback, it must not.
 - Tart check: the full `tests/tart-test.sh` passed (97 PASS, 0 FAIL). `hb-test` was deleted.
 - Not tested: an account whose home folder does not exist yet (never logged in). The script skips it.
+
+## Round 18: macOS 27.3 (Golden Gate)
+
+- Image: `ghcr.io/cirruslabs/macos-golden-gate-base:latest` (macOS 27.3, Homebrew 7.0.22). Tart 2.42.0.
+- Tart check: the full `tests/tart-test.sh` passed (97 PASS, 0 FAIL). `hb-test` was deleted.
+- Problem found: on this image the VM failed to start (`Internal Virtualization error`) when a script called `tart list` or `tart ip` in the first seconds after `tart run`. The old wait loop called `tart list` every 2 seconds, so it waited forever. Fix: `tests/tart-test.sh` and `docs/demo/prepare.sh` now wait 20 seconds, then call `tart ip --wait`.
+- The base image changed from `macos-tahoe-base` to `macos-golden-gate-base`. The tahoe images were removed from the host.
+- Not tested: the new FAQ text about App Management access for apps that another user owns. The run had no upgrade that needed it.

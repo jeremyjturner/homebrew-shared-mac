@@ -24,11 +24,11 @@ Tart, asciinema and the recordings are **test and maintainer tooling**. They are
 
 ## Testing
 
-- Base image: `ghcr.io/cirruslabs/macos-tahoe-base:latest`. **Never** clone from the local `tahoe-base`. It is modified and carries old session state, so a clone looks like "a previous session".
+- Base image: `ghcr.io/cirruslabs/macos-golden-gate-base:latest`. **Never** clone from the local copy of the base. It is modified and carries old session state, so a clone looks like "a previous session".
 - Regression test: `tests/tart-test.sh` (uses `setup.sh --yes --password-stdin --owner NAME`).
 - `tart exec` without `-t` has no terminal, so `/dev/tty` reads fail. Test interactive prompts through a pty (`docs/demo/record.py` does this).
 - The VM `admin` password is `admin`.
-- `tart run ... &` returns before the VM is up. Wait until `tart list` shows it as `running`, then `tart ip --wait`. Without that wait, `tart ip` fails with `VM is not running`.
+- `tart run ... &` returns before the VM is up. Do not call `tart list` or `tart ip` in the first seconds: on macOS 27 that makes the VM fail to start (`Internal Virtualization error`) and a polling loop then waits forever. Sleep 20 seconds, then `tart ip --wait 120`.
 - Start background VM jobs with stdin closed (`< /dev/null`) and test the start by hand once if a script fails at the first VM step.
 - Every pty helper needs a hard timeout. Clear the output buffer after each line you send, or `expect` matches the old prompt and you send the same answer many times. Wait for the child to exit with `waitpid(WNOHANG)`, not a blocking `waitpid` or "read until EOF" (`tart exec -t` keeps the pty open).
 - A test run that prints nothing for more than about 5 minutes is stuck. Look at `ps` and kill the helper. Do not wait for it. A background-task notice only comes when the job ends, so a hung job gives no notice. **You must watch the log yourself.**

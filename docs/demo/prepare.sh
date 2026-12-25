@@ -1,14 +1,16 @@
 #!/bin/bash
 # Make a fresh demo VM: Homebrew installed, one admin user, one second admin user.
-# Usage: docs/demo/prepare.sh [base-vm]   (default: ghcr.io/cirruslabs/macos-tahoe-base:latest)
+# Usage: docs/demo/prepare.sh [base-vm]   (default: ghcr.io/cirruslabs/macos-golden-gate-base:latest)
 set -euo pipefail
-BASE=${1:-ghcr.io/cirruslabs/macos-tahoe-base:latest}; VM=hb-demo; HERE=$(cd "$(dirname "$0")/../.." && pwd)
+BASE=${1:-ghcr.io/cirruslabs/macos-golden-gate-base:latest}; VM=hb-demo; HERE=$(cd "$(dirname "$0")/../.." && pwd)
 tart stop "$VM" 2>/dev/null || true
 tart delete "$VM" 2>/dev/null || true
 tart clone "$BASE" "$VM"
 tart run --no-graphics "$VM" >/dev/null 2>&1 < /dev/null &
 # tart run returns before the VM is up: wait until it is listed as running.
-until tart list | grep -q "$VM.*running"; do sleep 2; done
+# Do not call tart in the first seconds: on macOS 27 an early `tart list` or `tart ip` makes the VM fail to start
+# ("Internal Virtualization error"). Wait first, then wait for the IP address.
+sleep 20
 tart ip "$VM" --wait 120 >/dev/null
 # Copy the repo scripts into the VM (base64: robust through tart exec).
 tar -C "$HERE" -c scripts | base64 | tr -d '\n' > "${TMPDIR:-/tmp}/hb-demo.b64"
